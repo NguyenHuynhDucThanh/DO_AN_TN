@@ -26,6 +26,7 @@ export default defineConfig({
         ...process.env,
         FRONTEND_ORIGIN: 'http://localhost:5174',
         DEV_AUTH_ENABLED: 'false',
+        EMBEDDING_WARMUP_ENABLED: 'false',
       },
       reuseExistingServer: false,
       timeout: 60_000,

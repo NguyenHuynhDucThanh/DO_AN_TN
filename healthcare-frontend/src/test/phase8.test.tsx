@@ -6,7 +6,10 @@ import { renderPage } from './render'
 
 vi.mock('../features/chat/api', async () => {
   const actual = await vi.importActual('../features/chat/api')
-  return { ...actual, sendChatMessage: vi.fn() }
+  return { ...actual,
+    listConversations: vi.fn().mockResolvedValue([]),
+    createConversation: vi.fn().mockResolvedValue({ id: 'history-test', title: 'Cuộc trò chuyện mới' }),
+    listChatMessages: vi.fn().mockResolvedValue({ items: [], has_more: false }), sendChatMessage: vi.fn() }
 })
 
 describe('Phase 8 RAG UI', () => {
@@ -26,6 +29,7 @@ describe('Phase 8 RAG UI', () => {
     })
     renderPage(<ChatPage />)
     fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Hay chóng mặt khi đứng lên' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
     expect(await screen.findByText('Thông tin tham khảo an toàn.')).toBeInTheDocument()
     expect(screen.getByText('Nguồn tham khảo')).toBeInTheDocument()
@@ -43,6 +47,7 @@ describe('Phase 8 RAG UI', () => {
     }))
     renderPage(<ChatPage />)
     fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Câu hỏi demo' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
     expect(await screen.findByText(/Chatbot tạm thời không khả dụng/)).toBeInTheDocument()
     expect(screen.queryByText('private detail')).not.toBeInTheDocument()

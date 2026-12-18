@@ -47,4 +47,5 @@ class HandoffToStaffArgs(ToolArguments):
 
 class ConfirmBookingRequest(ToolArguments):
     confirmation_token: str = Field(min_length=20, max_length=2000)
+    conversation_id: UUID | None = None
 

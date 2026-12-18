@@ -15,7 +15,7 @@ def test_phase2_metadata_has_expected_tables() -> None:
     assert set(Base.metadata.tables) == {
         "appointments", "audit_logs", "doctor_schedules", "doctors", "document_chunks",
         "documents", "handoff_requests", "medical_records", "refresh_sessions", "roles",
-        "schedule_slots", "specialties", "user_roles", "users",
+        "schedule_slots", "specialties", "user_roles", "users", "chat_conversations", "chat_messages",
     }
 
 

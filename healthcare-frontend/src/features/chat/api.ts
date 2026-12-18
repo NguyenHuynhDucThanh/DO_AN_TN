@@ -5,12 +5,40 @@ export type ChatRole = 'user' | 'assistant'
 export type ChatMessage = {
   role: ChatRole
   content: string
+  request_id?: string
+  status?: 'PENDING' | 'COMPLETED' | 'FAILED'
 }
 
 export type ChatRequest = {
   message: string
   history: ChatMessage[]
   use_rag?: boolean
+  conversation_id?: string
+  client_message_id?: string
+}
+
+export type Conversation = { id: string; title: string; created_at: string; updated_at: string }
+export type StoredMessage = ChatMessage & {
+  id: string
+  display_metadata: { sources?: ChatSource[]; risk_alert?: RiskAlert | null; tool_results?: ToolResult[] }
+}
+export type MessageHistory = { items: StoredMessage[]; has_more: boolean }
+
+export async function listConversations(offset = 0) {
+  return (await apiClient.get<Conversation[]>('/chat/conversations', { params: { offset, limit: 30 } })).data
+}
+export async function createConversation() {
+  return (await apiClient.post<Conversation>('/chat/conversations')).data
+}
+export async function deleteConversation(id?: string) {
+  return (await apiClient.delete<{ deleted_count: number }>(
+    id ? `/chat/conversations/${id}` : '/chat/conversations',
+  )).data
+}
+export async function listChatMessages(conversationId: string, offset = 0) {
+  return (await apiClient.get<MessageHistory>(`/chat/conversations/${conversationId}/messages`, {
+    params: { offset, limit: 50 },
+  })).data
 }
 
 export type ChatSource = {
@@ -73,9 +101,10 @@ export async function sendChatMessage(payload: ChatRequest) {
   return data
 }
 
-export async function confirmChatBooking(confirmationToken: string) {
+export async function confirmChatBooking(confirmationToken: string, conversationId?: string) {
   const { data } = await apiClient.post<BookingConfirmationResponse>('/chat/bookings/confirm', {
     confirmation_token: confirmationToken,
+    ...(conversationId ? { conversation_id: conversationId } : {}),
   })
   return data
 }

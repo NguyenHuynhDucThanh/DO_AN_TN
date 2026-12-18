@@ -7,7 +7,10 @@ import { renderPage } from './render'
 
 vi.mock('../features/chat/api', async () => {
   const actual = await vi.importActual('../features/chat/api')
-  return { ...actual, sendChatMessage: vi.fn() }
+  return { ...actual,
+    listConversations: vi.fn().mockResolvedValue([]),
+    createConversation: vi.fn().mockResolvedValue({ id: 'history-test', title: 'Cuộc trò chuyện mới' }),
+    listChatMessages: vi.fn().mockResolvedValue({ items: [], has_more: false }), sendChatMessage: vi.fn() }
 })
 
 function apiError(code: string, detail: string) {
@@ -34,12 +37,14 @@ describe('Phase 7 Gemini basic chatbot UI', () => {
       message: 'Tôi nên chuẩn bị gì trước khi khám?',
       history: [],
       use_rag: true,
+      conversation_id: 'history-test',
+      client_message_id: expect.any(String),
     }))
     expect(screen.getByText('Tôi nên chuẩn bị gì trước khi khám?')).toBeInTheDocument()
     expect(await screen.findByText('Hãy chuẩn bị giấy tờ và thông tin cần trao đổi.')).toBeInTheDocument()
   })
 
-  it('keeps only lightweight UI history in the next request', async () => {
+  it('uses server-owned history instead of sending client conversation text', async () => {
     vi.mocked(sendChatMessage)
       .mockResolvedValueOnce({ answer: 'Câu trả lời thứ nhất.', sources: [] })
       .mockResolvedValueOnce({ answer: 'Câu trả lời thứ hai.', sources: [] })
@@ -54,17 +59,17 @@ describe('Phase 7 Gemini basic chatbot UI', () => {
 
     await waitFor(() => expect(vi.mocked(sendChatMessage).mock.calls.at(-1)?.[0]).toEqual({
       message: 'Câu hỏi thứ hai',
-      history: [
-        { role: 'user', content: 'Câu hỏi thứ nhất' },
-        { role: 'assistant', content: 'Câu trả lời thứ nhất.' },
-      ],
+      history: [],
       use_rag: true,
+      conversation_id: 'history-test',
+      client_message_id: expect.any(String),
     }))
   })
 
   it('validates empty input without calling the Backend', async () => {
     const user = userEvent.setup()
     renderPage(<ChatPage />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled())
     await user.click(screen.getByRole('button', { name: 'Gửi' }))
     expect(await screen.findByText('Hãy nhập nội dung cần hỏi.')).toBeInTheDocument()
     expect(sendChatMessage).not.toHaveBeenCalled()

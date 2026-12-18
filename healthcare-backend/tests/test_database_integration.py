@@ -13,12 +13,12 @@ def test_postgresql_pgvector_and_migration(real_database: Engine) -> None:
         assert connection.execute(text("SELECT CAST('[1,0,0]' AS vector) <=> CAST('[1,0,0]' AS vector)")).scalar_one() == pytest.approx(0)
         assert (
             connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            == "0005_document_contribution"
+            == "0006_chat_history"
         )
         expected_tables = {
             "alembic_version", "appointments", "audit_logs", "doctor_schedules", "doctors",
             "document_chunks", "documents", "handoff_requests", "medical_records", "refresh_sessions",
-            "roles", "schedule_slots", "specialties", "user_roles", "users",
+            "roles", "schedule_slots", "specialties", "user_roles", "users", "chat_conversations", "chat_messages",
         }
         assert set(inspect(connection).get_table_names(schema="public")) == expected_tables
 

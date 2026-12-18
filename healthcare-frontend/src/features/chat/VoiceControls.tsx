@@ -1,4 +1,4 @@
-import { Alert, Button, CircularProgress, Stack, Typography } from '@mui/material'
+import { Alert, Button, CircularProgress, IconButton, Stack, Tooltip, Typography } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 import { parseApiError } from '../../api/errors'
 import { transcribeAudio } from './api'
@@ -10,7 +10,7 @@ function preferredMimeType() {
   return candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate))
 }
 
-export function VoiceControls({ onTranscript }: { onTranscript: (transcript: string) => void }) {
+export function VoiceControls({ onTranscript, compact = false }: { onTranscript: (transcript: string) => void; compact?: boolean }) {
   const [state, setState] = useState<VoiceState>('idle')
   const [message, setMessage] = useState<string | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -92,7 +92,18 @@ export function VoiceControls({ onTranscript }: { onTranscript: (transcript: str
   return (
     <Stack spacing={1} aria-label="Điều khiển giọng nói">
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-        {state !== 'recording' ? (
+        {compact ? <>
+          <Tooltip title={state === 'recording' ? 'Dừng ghi âm' : 'Ghi âm tiếng Việt'}>
+            <span><IconButton aria-label={state === 'recording' ? 'Dừng ghi âm' : 'Ghi âm'}
+              color={state === 'recording' ? 'error' : 'primary'} onClick={state === 'recording' ? stop : start}
+              disabled={state === 'requesting' || state === 'processing'}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+                <rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+              </svg>
+            </IconButton></span>
+          </Tooltip>
+          <Typography variant="caption" color="text.secondary">{state === 'recording' ? 'Đang ghi âm…' : 'Nhấn để nói'}</Typography>
+        </> : state !== 'recording' ? (
           <Button variant="outlined" onClick={start} disabled={state === 'requesting' || state === 'processing'}>
             {state === 'requesting' ? 'Đang xin quyền…' : 'Ghi âm'}
           </Button>
@@ -100,9 +111,10 @@ export function VoiceControls({ onTranscript }: { onTranscript: (transcript: str
           <Button variant="contained" color="error" onClick={stop}>Dừng ghi âm</Button>
         )}
         {(state === 'requesting' || state === 'processing') && <CircularProgress size={20} />}
-        <Typography variant="caption" color="text.secondary">Nhấn ghi âm và nói bằng tiếng Việt. Bạn có thể sửa nội dung nhận dạng trước khi gửi.</Typography>
+        {!compact && <Typography variant="caption" color="text.secondary">Nhấn ghi âm và nói bằng tiếng Việt. Bạn có thể sửa nội dung nhận dạng trước khi gửi.</Typography>}
       </Stack>
-      {message && <Alert severity={state === 'error' ? 'error' : state === 'success' ? 'success' : 'info'}>{message}</Alert>}
+      {message && (!compact || state !== 'recording') && <Alert sx={compact ? { maxHeight: 84, overflowY: 'auto', py: 0 } : undefined}
+        severity={state === 'error' ? 'error' : state === 'success' ? 'success' : 'info'}>{message}</Alert>}
     </Stack>
   )
 }

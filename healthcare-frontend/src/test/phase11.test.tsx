@@ -10,7 +10,10 @@ import { renderPage } from './render'
 
 vi.mock('../features/chat/api', async () => {
   const actual = await vi.importActual('../features/chat/api')
-  return { ...actual, sendChatMessage: vi.fn(), transcribeAudio: vi.fn() }
+  return { ...actual,
+    listConversations: vi.fn().mockResolvedValue([]),
+    createConversation: vi.fn().mockResolvedValue({ id: 'history-test', title: 'Cuộc trò chuyện mới' }),
+    listChatMessages: vi.fn().mockResolvedValue({ items: [], has_more: false }), sendChatMessage: vi.fn(), transcribeAudio: vi.fn() }
 })
 
 class MediaRecorderMock {
@@ -67,7 +70,6 @@ describe('Phase 11 push-to-talk and browser TTS', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
     await waitFor(() => expect(sendChatMessage).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Tôi cần tìm bác sĩ tim mạch' }),
-      expect.anything(),
     ))
   })
 

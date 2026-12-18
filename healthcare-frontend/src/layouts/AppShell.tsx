@@ -1,13 +1,14 @@
 import {
-  AppBar, Box, Button, Chip, Container, Divider, Drawer, IconButton, List, ListItemButton,
-  ListItemText, Stack, Toolbar, Tooltip, Typography, useMediaQuery, useTheme,
+  AppBar, Box, Button, Chip, ClickAwayListener, Container, IconButton, MenuItem,
+  MenuList, Paper, Stack, Toolbar, Typography, useMediaQuery, useTheme,
 } from '@mui/material'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link as RouterLink, Outlet, useLocation } from 'react-router-dom'
 import type { Role } from '../types/domain'
 import { DEV_AUTH_ENABLED } from '../api/client'
 import { useAuth } from '../features/auth/AuthContext'
 import { DevActorSwitcher } from '../features/dev-auth/DevActorSwitcher'
+import { ChatWidget } from '../features/chat/ChatWidget'
 
 type NavItem = { label: string; shortLabel: string; to: string; roles?: Role[] }
 type NavGroup = { label: string; items: NavItem[] }
@@ -24,7 +25,6 @@ const navGroups: NavGroup[] = [
   {
     label: 'Dịch vụ của tôi',
     items: [
-      { label: 'Chatbot', shortLabel: 'AI', to: '/chat', roles: ['PATIENT', 'DOCTOR', 'STAFF', 'ADMIN'] },
       { label: 'Tìm lịch trống', shortLabel: 'LT', to: '/booking', roles: ['PATIENT'] },
       { label: 'Lịch hẹn của tôi', shortLabel: 'LH', to: '/appointments', roles: ['PATIENT'] },
       { label: 'Lịch sử khám', shortLabel: 'HS', to: '/medical-history', roles: ['PATIENT'] },
@@ -56,132 +56,97 @@ const roleLabels: Record<Role, string> = {
 export function AppShell() {
   const theme = useTheme()
   const desktop = useMediaQuery(theme.breakpoints.up('md'))
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(navGroups.map((group) => [group.label, true])),
-  )
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [openGroup, setOpenGroup] = useState<string | null>(null)
+  const [keyboardMenu, setKeyboardMenu] = useState(false)
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(hoverTimer.current), [])
   const { user, status, logout } = useAuth()
   const location = useLocation()
-  const visibleGroups = navGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => !item.roles || item.roles.some((role) => user?.roles.includes(role))),
-    }))
-    .filter((group) => group.items.length > 0)
+  const visibleGroups = navGroups.map((group) => ({ ...group,
+    items: group.items.filter((item) => !item.roles || item.roles.some((role) => user?.roles.includes(role))),
+  })).filter((group) => group.items.length > 0)
   const primaryRole = user?.roles[0]
-  const toggleGroup = (label: string) => {
-    setOpenGroups((current) => ({ ...current, [label]: !current[label] }))
-  }
+  const close = () => { setOpenGroup(null); setKeyboardMenu(false) }
 
-  const navigation = (
-    <Stack sx={{ height: '100%', minWidth: desktop ? 0 : 272 }}>
-      <Stack direction="row" sx={{ px: sidebarCollapsed && desktop ? 1 : 1.25, py: 1.25, alignItems: 'center', justifyContent: sidebarCollapsed ? 'center' : 'flex-start' }}>
-        <Tooltip title={desktop ? (sidebarCollapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng') : 'Đóng menu'}>
-          <IconButton
-            aria-label={desktop ? (sidebarCollapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng') : 'Đóng thanh điều hướng'}
-            onClick={() => desktop ? setSidebarCollapsed((current) => !current) : setDrawerOpen(false)}
-            size="small"
-          >
-            <Box component="span" aria-hidden sx={{ fontSize: '1.25rem', lineHeight: 1 }}>☰</Box>
-          </IconButton>
-        </Tooltip>
-      </Stack>
-      <Divider />
-      <Box component="nav" aria-label="Điều hướng chính" sx={{ py: 1.5, overflowY: 'auto', flex: 1 }}>
-        {visibleGroups.map((group, groupIndex) => (
-          <Box key={group.label} sx={{ mb: 1.5 }}>
-            {(!desktop || !sidebarCollapsed) && (
-              <ListItemButton
-                onClick={() => toggleGroup(group.label)}
-                aria-expanded={openGroups[group.label]}
-                aria-controls={`nav-group-${groupIndex}`}
-                sx={{ mx: 1.25, mt: groupIndex ? 1 : 0, mb: 0.5, px: 1.25, minHeight: 38, borderRadius: 1.5 }}
-              >
-                <ListItemText
-                  primary={group.label}
-                  slotProps={{ primary: { sx: { color: 'text.secondary', fontSize: '0.78rem', fontWeight: 750 } } }}
-                />
-                <Box component="span" aria-hidden sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-                  {openGroups[group.label] ? '▾' : '▸'}
-                </Box>
-              </ListItemButton>
-            )}
-            {(desktop && sidebarCollapsed || openGroups[group.label]) && <List id={`nav-group-${groupIndex}`} disablePadding sx={{ px: sidebarCollapsed && desktop ? 1 : 1.25 }}>
-              {group.items.map((item) => {
-                const active = item.to === '/' ? location.pathname === '/' : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
-                const button = (
-                  <ListItemButton
-                    key={item.to}
-                    component={RouterLink}
-                    to={item.to}
-                    selected={active}
-                    onClick={() => setDrawerOpen(false)}
-                    aria-current={active ? 'page' : undefined}
-                    sx={{
-                      minHeight: 44,
-                      px: sidebarCollapsed && desktop ? 0.5 : 1.5,
-                      justifyContent: sidebarCollapsed && desktop ? 'center' : 'flex-start',
-                      borderRadius: 1.5,
-                      mb: 0.25,
-                      color: active ? 'primary.dark' : 'text.primary',
-                      '&.Mui-selected': { bgcolor: 'primary.light', '&:hover': { bgcolor: 'primary.light' } },
-                    }}
-                  >
-                    {desktop && sidebarCollapsed ? (
-                      <Box aria-hidden sx={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: '0.02em' }}>{item.shortLabel}</Box>
-                    ) : (
-                      <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontSize: '0.9rem', fontWeight: active ? 700 : 560 } } }} />
-                    )}
-                  </ListItemButton>
-                )
-                return desktop && sidebarCollapsed ? <Tooltip key={item.to} title={item.label} placement="right">{button}</Tooltip> : button
-              })}
-            </List>}
-          </Box>
-        ))}
-      </Box>
+  const navigation = <ClickAwayListener onClickAway={close}>
+    <Stack component="nav" aria-label="Điều hướng chính" direction={desktop ? 'row' : 'column'}
+      spacing={0.5} sx={{ flex: 1, justifyContent: 'flex-start', minWidth: 0 }}>
+      {visibleGroups.map((group, index) => {
+        const open = openGroup === group.label
+        const selected = group.items.some((item) => item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to))
+        return <Box key={group.label} sx={{ position: 'relative' }}
+          onMouseEnter={() => {
+            clearTimeout(hoverTimer.current)
+            if (desktop) { setKeyboardMenu(false); setOpenGroup(group.label) }
+          }}
+          onMouseLeave={(event) => {
+            if (desktop && !(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+              hoverTimer.current = setTimeout(close, 120)
+            }
+          }}
+          onBlur={(event) => {
+            if (keyboardMenu && !event.currentTarget.contains(event.relatedTarget as Node)) close()
+          }}>
+          <Button ref={(element) => { buttons.current[group.label] = element }}
+            aria-haspopup="menu" aria-expanded={open} aria-controls={open ? `nav-menu-${index}` : undefined}
+            color={selected ? 'primary' : 'inherit'}
+            onClick={() => { setKeyboardMenu(false); setOpenGroup(open ? null : group.label) }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') { event.preventDefault(); setKeyboardMenu(true); setOpenGroup(group.label) }
+              if (event.key === 'Escape') close()
+            }} sx={{ whiteSpace: 'nowrap', minHeight: 44, px: 1.5, width: desktop ? 'auto' : '100%' }}>
+            {group.label}<Box component="span" aria-hidden sx={{ ml: 0.75 }}>▾</Box>
+          </Button>
+          {open && <Paper variant="outlined" sx={{ position: desktop ? 'absolute' : 'static',
+            top: '100%', left: 0, minWidth: 224, zIndex: 1200, boxShadow: desktop ? 3 : 0 }}>
+            <MenuList id={`nav-menu-${index}`} aria-label={group.label} autoFocusItem={keyboardMenu}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') { close(); buttons.current[group.label]?.focus() }
+              }}>
+              {group.items.map((item) => <MenuItem key={item.to} component={RouterLink} to={item.to}
+                selected={item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to)}
+                onClick={() => { close(); setMobileOpen(false) }}>{item.label}</MenuItem>)}
+            </MenuList>
+          </Paper>}
+        </Box>
+      })}
     </Stack>
-  )
+  </ClickAwayListener>
 
-  return (
-    <Box sx={{ minHeight: '100vh' }}>
-      <AppBar position="sticky" elevation={0} color="inherit" sx={{ borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'rgba(255,255,255,.96)' }}>
-        <Toolbar sx={{ minHeight: { xs: 60, sm: 66 } }}>
-          {!desktop && <IconButton aria-label="Mở menu" onClick={() => setDrawerOpen(true)} sx={{ mr: 1 }}>☰</IconButton>}
-          <Stack component={RouterLink} to="/" direction="row" spacing={1.25} color="inherit" sx={{ flexGrow: 1, alignItems: 'center', textDecoration: 'none' }}>
-            <Box aria-hidden sx={{ width: 34, height: 34, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: 'primary.main', color: 'white', fontWeight: 800 }}>Y</Box>
-            <Stack spacing={0}>
-              <Typography variant="h6" sx={{ lineHeight: 1.15 }}>Y tế số</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>Tra cứu và đặt lịch khám</Typography>
-            </Stack>
+  return <Box sx={{ minHeight: '100vh' }}>
+    <AppBar position="sticky" elevation={0} color="inherit"
+      sx={{ borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+      <Toolbar sx={{ minHeight: { xs: 60, sm: 66 }, gap: { xs: 1, lg: 3 } }}>
+        {!desktop && <IconButton aria-label="Mở menu" aria-expanded={mobileOpen}
+          onClick={() => { close(); setMobileOpen((value) => !value) }}>☰</IconButton>}
+        <Stack component={RouterLink} to="/" direction="row" spacing={1} color="inherit"
+          sx={{ flexGrow: desktop ? 0 : 1, alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
+          <Box aria-hidden sx={{ width: 34, height: 34, borderRadius: 1.5, display: 'grid',
+            placeItems: 'center', bgcolor: 'primary.main', color: 'white', fontWeight: 800 }}>Y</Box>
+          <Stack spacing={0}>
+            <Typography variant="h6" sx={{ lineHeight: 1.15 }}>Y tế số</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', lg: 'block' } }}>Tra cứu và đặt lịch khám</Typography>
           </Stack>
-          {DEV_AUTH_ENABLED && <DevActorSwitcher />}
-          {status === 'authenticated' && user ? (
-            <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-              <Stack spacing={0} sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'flex-end' }}>
-                <Typography variant="body2" sx={{ fontWeight: 700 }}>{user.full_name}</Typography>
-                {primaryRole && <Typography variant="caption" color="text.secondary">{roleLabels[primaryRole]}</Typography>}
-              </Stack>
-              <Button color="inherit" variant="outlined" onClick={() => void logout()}>Đăng xuất</Button>
-            </Stack>
-          ) : status === 'anonymous' ? (
-            <Button component={RouterLink} to="/login" variant="contained">Đăng nhập</Button>
-          ) : <Chip size="small" label="Đang xác thực…" />}
-        </Toolbar>
-      </AppBar>
-      <Stack direction="row" sx={{ alignItems: 'stretch' }}>
-        {desktop ? (
-          <Box component="aside" sx={{ width: sidebarCollapsed ? 72 : 268, flexShrink: 0, borderRight: '1px solid', borderColor: 'divider', minHeight: 'calc(100vh - 66px)', bgcolor: 'background.paper', overflow: 'hidden' }}>
-            {navigation}
-          </Box>
-        ) : (
-          <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} slotProps={{ paper: { sx: { width: 288 } } }}>{navigation}</Drawer>
-        )}
-        <Container component="main" maxWidth="xl" sx={{ py: { xs: 3, md: 4.5 }, px: { xs: 2, sm: 3, lg: 4 }, minWidth: 0 }}>
-          <Outlet />
-        </Container>
-      </Stack>
-    </Box>
-  )
+        </Stack>
+        {desktop && navigation}
+        {DEV_AUTH_ENABLED && <DevActorSwitcher />}
+        {status === 'authenticated' && user ? <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          <Stack sx={{ display: { xs: 'none', lg: 'flex' }, alignItems: 'flex-end', maxWidth: 180 }}>
+            <Typography variant="body2" noWrap sx={{ fontWeight: 700, maxWidth: '100%' }}>{user.full_name}</Typography>
+            {primaryRole && <Typography variant="caption" color="text.secondary">{roleLabels[primaryRole]}</Typography>}
+          </Stack>
+          <Button color="inherit" variant="outlined" onClick={() => void logout()}>Đăng xuất</Button>
+        </Stack> : status === 'anonymous' ? <Button component={RouterLink} to="/login" variant="contained">Đăng nhập</Button>
+          : <Chip size="small" label="Đang xác thực…" />}
+      </Toolbar>
+      {!desktop && mobileOpen && <Box sx={{ px: 2, pb: 1.5 }}>{navigation}</Box>}
+    </AppBar>
+    <Container key={`main-${user?.id ?? 'anonymous'}`} component="main" maxWidth="xl"
+      sx={{ py: { xs: 3, md: 4.5 }, px: { xs: 2, sm: 3, lg: 4 }, minWidth: 0, pb: 12 }}>
+      <Outlet />
+    </Container>
+    {status === 'authenticated' && user && location.pathname !== '/chat' && <ChatWidget key={`chat-${user.id}`} />}
+  </Box>
 }

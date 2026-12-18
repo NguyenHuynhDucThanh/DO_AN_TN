@@ -28,6 +28,7 @@ export function parseApiError(error: unknown): AppApiError {
   const status = error.response?.status
   const payload = error.response?.data
   const codeMessages: Record<string, string> = {
+    chat_in_progress: 'Một cuộc trò chuyện đang được xử lý. Vui lòng thử lại sau khi có phản hồi.',
     email_exists: 'Email này đã được sử dụng.',
     invalid_credentials: 'Email hoặc mật khẩu không đúng.',
     inactive_user: 'Tài khoản hiện không hoạt động.',

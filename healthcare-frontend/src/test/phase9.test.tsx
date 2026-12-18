@@ -8,6 +8,9 @@ vi.mock('../features/chat/api', async () => {
   const actual = await vi.importActual('../features/chat/api')
   return {
     ...actual,
+    listConversations: vi.fn().mockResolvedValue([]),
+    createConversation: vi.fn().mockResolvedValue({ id: 'history-test', title: 'Cuộc trò chuyện mới' }),
+    listChatMessages: vi.fn().mockResolvedValue({ items: [], has_more: false }),
     sendChatMessage: vi.fn(),
     confirmChatBooking: vi.fn(),
   }
@@ -42,6 +45,7 @@ describe('Phase 9 explicit booking confirmation UI', () => {
     })
     renderPage(<ChatPage />)
     fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Đặt slot này' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
 
     expect(await screen.findByLabelText('Xác nhận đặt lịch')).toBeInTheDocument()
@@ -68,6 +72,7 @@ describe('Phase 9 explicit booking confirmation UI', () => {
     }))
     renderPage(<ChatPage />)
     fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Đặt lịch' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đặt lịch' }))
     expect(await screen.findByText(/Khung giờ này vừa được người khác đặt/)).toBeInTheDocument()

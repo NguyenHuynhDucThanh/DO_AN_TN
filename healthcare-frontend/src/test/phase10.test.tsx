@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatPage } from '../features/chat/ChatPage'
 import { sendChatMessage } from '../features/chat/api'
@@ -6,7 +6,10 @@ import { renderPage } from './render'
 
 vi.mock('../features/chat/api', async () => {
   const actual = await vi.importActual('../features/chat/api')
-  return { ...actual, sendChatMessage: vi.fn() }
+  return { ...actual,
+    listConversations: vi.fn().mockResolvedValue([]),
+    createConversation: vi.fn().mockResolvedValue({ id: 'history-test', title: 'Cuộc trò chuyện mới' }),
+    listChatMessages: vi.fn().mockResolvedValue({ items: [], has_more: false }), sendChatMessage: vi.fn() }
 })
 
 const baseAlert = {
@@ -43,6 +46,7 @@ describe('Phase 10 Risk Alert UI', () => {
     })
     renderPage(<ChatPage />)
     fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Tôi không thở được' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
 
     expect(await screen.findByLabelText('Cảnh báo an toàn khẩn cấp')).toBeInTheDocument()
@@ -66,6 +70,7 @@ describe('Phase 10 Risk Alert UI', () => {
     })
     renderPage(<ChatPage />)
     fireEvent.change(screen.getByLabelText('Tin nhắn'), { target: { value: 'Đang chảy máu không cầm' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
 
     expect(await screen.findByLabelText('Cảnh báo an toàn khẩn cấp')).toBeInTheDocument()

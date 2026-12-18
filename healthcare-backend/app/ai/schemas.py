@@ -4,12 +4,36 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.rag.schemas import RagSource
 
 MAX_CHAT_MESSAGE_CHARS = 4000
 MAX_CHAT_HISTORY_ITEMS = 10
+
+
+class ConversationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class StoredMessageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    request_id: UUID
+    role: Literal["user", "assistant"]
+    content: str
+    status: Literal["PENDING", "COMPLETED", "FAILED"]
+    display_metadata: dict = Field(default_factory=dict)
+    created_at: datetime
+
+
+class MessageHistoryRead(BaseModel):
+    items: list[StoredMessageRead]
+    has_more: bool
 
 
 class ChatHistoryItem(BaseModel):
@@ -33,6 +57,14 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MAX_CHAT_MESSAGE_CHARS)
     history: list[ChatHistoryItem] = Field(default_factory=list, max_length=MAX_CHAT_HISTORY_ITEMS)
     use_rag: bool = True
+    conversation_id: UUID | None = None
+    client_message_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def conversation_request_pair(self):
+        if (self.conversation_id is None) != (self.client_message_id is None):
+            raise ValueError("conversation_id and client_message_id must be provided together")
+        return self
 
     @field_validator("message")
     @classmethod
